@@ -1,18 +1,72 @@
-# IfcGym and IfcEdit
+<div align="center">
 
-**Datasets (Hugging Face):** [wbw520wbw520/ifceditbench](https://huggingface.co/datasets/wbw520wbw520/ifceditbench) (IfcEditBench, the test set) ·
-[wbw520wbw520/ifcgym-synthetic](https://huggingface.co/datasets/wbw520wbw520/ifcgym-synthetic) (synthetic buildings, tasks, SFT corpus, RL pool)
+# IfcGym & IfcEdit
 
-Code for **Learning to Edit IFC Building Models: Verifiable Checkers as the Training Signal for Dependency-Aware Editing Agents**.
+**Learning to Edit IFC Building Models: Verifiable Checkers as the Training Signal for Dependency-Aware Editing Agents**
 
-* **IfcGym** (`ifcgym/`) is an editing environment for IFC building models: a replayable CodeAct sandbox with one tool,
-  `execute_ifc_code`, a helper package `h` of 28 element-local functions, four gated checkers (validity, intent, dependency,
-  preservation) that turn a task specification into a strict pass/fail verdict, a synthetic-building generator and a task generator.
-* **IfcEdit** (`ifcedit/`) is the agent trained in it: the tool-calling agent loop, the evaluation runners for IfcEditBench,
-  BIM-Edit and BIBIMBAP, re-implementations of two prior frameworks (MCP4IFC, IFC-Agent) for comparison, and the two-stage
-  training recipe (distillation of verified teacher episodes by SFT, then GRPO with strict success as the reward).
+[![arXiv](https://img.shields.io/badge/arXiv-2611.22307-b31b1b.svg)](https://arxiv.org/abs/2611.22307)
+[![License](https://img.shields.io/badge/code-Apache--2.0-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab.svg)](#installation)
+[![IfcEditBench](https://img.shields.io/badge/%F0%9F%A4%97%20dataset-IfcEditBench-ffcc4d.svg)](https://huggingface.co/datasets/wbw520wbw520/ifceditbench)
+[![Synthetic data](https://img.shields.io/badge/%F0%9F%A4%97%20dataset-ifcgym--synthetic-ffcc4d.svg)](https://huggingface.co/datasets/wbw520wbw520/ifcgym-synthetic)
+[![Models](https://img.shields.io/badge/%F0%9F%A4%97%20models-IfcEdit%20LoRA-ffcc4d.svg)](#models)
 
-The datasets are described in [`docs/DATA.md`](docs/DATA.md). The paper's numbers are reproduced by the steps in [`docs/REPRODUCE.md`](docs/REPRODUCE.md).
+<img src="assets/overview.png" alt="IfcGym and IfcEdit overview" width="92%">
+
+</div>
+
+Editing an IFC building model is a change plus its consequences: moving a wall must carry its openings, doors and windows along,
+update the spaces it bounds and leave every unrelated entity untouched. **IfcGym** makes that outcome checkable, and **IfcEdit**
+uses the check as the training signal.
+
+* **IfcGym** (`ifcgym/`): a replayable CodeAct sandbox with one tool, `execute_ifc_code`, a helper package `h` of 28 element-local
+  functions, **four gated checkers** (validity, intent, dependency, preservation) that turn a task specification into a strict
+  pass/fail verdict, a synthetic-building generator and a task generator.
+* **IfcEdit** (`ifcedit/`): the agent trained in it: the tool-calling agent loop, evaluation runners for IfcEditBench, BIM-Edit and
+  BIBIMBAP, re-implementations of two prior frameworks (MCP4IFC, IFC-Agent), and the two-stage recipe: distillation of verified
+  teacher episodes by SFT, then GRPO with strict success as the reward.
+
+## Results
+
+Strict success (%) on **IfcEditBench**, 1,990 editing tasks on 13 real projects held out from all development; every model acts
+through the same tool interface (20 rounds, temperature 0, no checker feedback).
+
+| Model | Strict success |
+|---|---:|
+| Qwen3.5-9B | 16.08 |
+| Qwen3.5-27B | 59.35 |
+| DeepSeek-V4-Flash | 61.11 |
+| Gemma 4 31B | 67.99 |
+| Kimi K3 (teacher) | 88.04 |
+| MCP4IFC (DeepSeek-V4-Flash backbone) | 39.40 |
+| IFC-Agent (DeepSeek-V4-Flash backbone) | 13.62 |
+| **IfcEdit 9B**, SFT | 79.15 |
+| **IfcEdit 9B**, SFT + GRPO | 86.78 |
+| **IfcEdit 27B**, SFT | 88.29 |
+| **IfcEdit 27B**, SFT + GRPO | **91.76** |
+
+<div align="center"><img src="assets/examples.png" alt="Edits on the public benchmarks" width="88%"></div>
+
+## Models
+
+LoRA adapters of the four students (rank 64, on Qwen3.5), CC BY-NC 4.0. Merge them with `ifcedit/train/export_like_base.py` and
+serve with vLLM as in the quick start below; each model card has the exact commands.
+
+| Adapter | Base | Stage | IfcEditBench |
+|---|---|---|---:|
+| [ifcedit-9b-sft-lora](https://huggingface.co/wbw520wbw520/ifcedit-9b-sft-lora) | Qwen3.5-9B | SFT | 79.15 |
+| [ifcedit-9b-grpo-lora](https://huggingface.co/wbw520wbw520/ifcedit-9b-grpo-lora) | Qwen3.5-9B | SFT + GRPO | 86.78 |
+| [ifcedit-27b-sft-lora](https://huggingface.co/wbw520wbw520/ifcedit-27b-sft-lora) | Qwen3.5-27B | SFT | 88.29 |
+| [ifcedit-27b-grpo-lora](https://huggingface.co/wbw520wbw520/ifcedit-27b-grpo-lora) | Qwen3.5-27B | SFT + GRPO | 91.76 |
+
+## Data
+
+| Dataset | Contents | Licence |
+|---|---|---|
+| [ifceditbench](https://huggingface.co/datasets/wbw520wbw520/ifceditbench) | the 1,990 IfcEditBench tasks and the 13 real projects they edit | CC BY 4.0 |
+| [ifcgym-synthetic](https://huggingface.co/datasets/wbw520wbw520/ifcgym-synthetic) | 3,400 synthetic buildings, generated tasks, the SFT corpus (19,141 / 2,270 episodes) and the GRPO pool (5,895 tasks) | CC BY-NC 4.0 |
+
+Details and the external benchmarks in [`docs/DATA.md`](docs/DATA.md); the paper's numbers are reproduced by [`docs/REPRODUCE.md`](docs/REPRODUCE.md).
 
 ## Installation
 
@@ -117,8 +171,18 @@ bash scripts/gate_tasks.sh outputs/tasks                       # static lint, sc
 per step, lr 1e-5, KL 1e-2, 100 steps), then `ifcedit/train/merge_ckpt.sh` to serve the result. The shell scripts were written for a
 Slurm cluster with the verl container; the Python entry points and the hyperparameters are cluster-independent.
 
+## Citation
+
+```bibtex
+@article{zhang2026ifcedit,
+  title   = {Learning to Edit {IFC} Building Models: Verifiable Checkers as the Training Signal for Dependency-Aware Editing Agents},
+  author  = {Zhang, Jiaxin and Luo, Yao and Dan, Yuze and Li, Yunqin and Wang, Bowen},
+  journal = {arXiv preprint arXiv:2611.22307},
+  year    = {2026}
+}
+```
 
 ## Licence
 
 Apache License 2.0 for the code (`LICENSE`). Third-party components and the licences of the datasets are listed in `NOTICE.md`;
-in particular the synthetic buildings and everything derived from them are CC BY-NC 4.0 because their floor plans come from CubiCasa5K.
+the synthetic buildings, everything derived from them and the released adapters are CC BY-NC 4.0 because their floor plans come from CubiCasa5K.
